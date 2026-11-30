@@ -490,6 +490,79 @@ class OpenChatCreatingControllerTests: XCTestCase, ViewControllerCompatibleTest 
         waitForExpectations(timeout: 30, handler: nil)
     }
     
+    func testCreatingSucceedsAfterNavigationIsRemoved() {
+        let mockDelegate = finishCreatingAfterNavigationIsRemoved(
+            with: (MockOpenChatRoomInfo.successData, .responseFromCode(200), nil)
+        )
+        XCTAssertTrue(mockDelegate.didCreateChatRoomCalled)
+        XCTAssertFalse(mockDelegate.didFailWithErrorCalled)
+    }
+
+    func testCreatingFailsAfterNavigationIsRemoved() {
+        let mockDelegate = finishCreatingAfterNavigationIsRemoved(
+            with: (nil, nil, URLError(.notConnectedToInternet))
+        )
+        XCTAssertFalse(mockDelegate.didCreateChatRoomCalled)
+        XCTAssertTrue(mockDelegate.didFailWithErrorCalled)
+    }
+
+    // Removes the creating UI while the request is in progress, then finishes the request.
+    private func finishCreatingAfterNavigationIsRemoved(
+        with result: (Data?, HTTPURLResponse?, Error?)
+    ) -> MockOpenChatCreatingControllerDelegate
+    {
+        let started = expectation(description: "request starts")
+        let sessionDelegate = PendingSessionDelegate { started.fulfill() }
+        Session._shared = Session(configuration: LoginConfiguration.shared, delegate: sessionDelegate)
+        setupTestToken()
+
+        let controller = OpenChatCreatingController()
+        let mockDelegate = MockOpenChatCreatingControllerDelegate()
+        controller.delegate = mockDelegate
+
+        // UIKit autoreleases the view controllers. Without a pool, they stay alive until the test ends.
+        autoreleasepool {
+            controller.presentCreatingViewController(
+                in: setupViewController(),
+                presentingAnimation: false,
+                navigationDismissAnimating: false
+            ) { result in
+                guard case .success(let presented) = result,
+                      let navigation = presented as? UINavigationController,
+                      let roomInfoVC = navigation.viewControllers.first as? OpenChatRoomInfoViewController else {
+                    XCTFail("Expected OpenChatRoomInfoViewController")
+                    return
+                }
+                var formItem = OpenChatCreatingFormItem()
+                formItem.roomName = "Test Room"
+                formItem.category = .study
+                roomInfoVC.onNext.call(formItem)
+
+                formItem.userName = "Test User"
+                let userProfileVC = navigation.viewControllers.last as? OpenChatUserProfileViewController
+                userProfileVC?.onProfileDone.call(formItem)
+            }
+        }
+        wait(for: [started], timeout: 30)
+
+        // The host app replaces its UI.
+        let dismissed = expectation(description: "UI is removed")
+        autoreleasepool {
+            window.rootViewController!.dismiss(animated: false) { dismissed.fulfill() }
+        }
+        wait(for: [dismissed], timeout: 30)
+        autoreleasepool { resetViewController() }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
+
+        let finished = expectation(description: "delegate is called")
+        mockDelegate.onCreatingFinished = { finished.fulfill() }
+        sessionDelegate.finish(with: result)
+        wait(for: [finished], timeout: 30)
+
+        withExtendedLifetime(controller) {}
+        return mockDelegate
+    }
+
     func testOptionSelectingCanSelectOption() {
         let optionSelecting = OptionSelectingViewController.createViewController(
             data: [1,2,3], selected: 2
@@ -509,6 +582,31 @@ class OpenChatCreatingControllerTests: XCTestCase, ViewControllerCompatibleTest 
 }
 
 // MARK: - Mock Classes
+
+// Keeps the request in progress until `finish` is called.
+private final class PendingSessionDelegate: NSObject, SessionDelegateType, @unchecked Sendable {
+    private let onStart: () -> Void
+    private var pendingTask: SessionTask?
+
+    init(onStart: @escaping () -> Void) {
+        self.onStart = onStart
+    }
+
+    func shouldTaskStart(_ task: SessionTask) -> Bool {
+        pendingTask = task
+        onStart()
+        return false
+    }
+
+    func finish(with result: (Data?, HTTPURLResponse?, Error?)) {
+        pendingTask?.onResult.call(result)
+        pendingTask = nil
+    }
+
+    func add(_ task: SessionTask) { }
+    func remove(_ task: URLSessionTask) { }
+    func task(for task: URLSessionTask) -> SessionTask? { return nil }
+}
 
 @MainActor
 class MockOpenChatCreatingControllerDelegate: OpenChatCreatingControllerDelegate {

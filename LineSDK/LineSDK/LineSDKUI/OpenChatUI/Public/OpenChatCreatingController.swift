@@ -179,7 +179,9 @@ public class OpenChatCreatingController {
                 let createRoomRequest = PostOpenChatCreateRequest(room: room)
                 
                 let indicator = LoadingIndicator.add(to: navigation.view)
-                Task {
+                // The app can remove the navigation controller while the request is in progress. Keep it until the
+                // delegate receives the result.
+                Task { [navigation] in
                     do {
                         let response = try await Session.shared.send(createRoomRequest)
                         indicator.remove()
