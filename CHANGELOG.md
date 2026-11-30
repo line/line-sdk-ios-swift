@@ -6,10 +6,14 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Keep the refreshed access token in memory when storing it to the keychain fails (such as `errSecNotAvailable` when the keychain service is temporarily unavailable). The current session continues with the new token and the consumed refresh token is not sent again. The SDK retries the keychain writing after a short delay, when the app becomes active or inactive, when it enters the background, and when protected data becomes available.
+- Logout clears the access token in memory even when removing it from the keychain fails. The failure is still reported, and the SDK retries the removal later.
+- `LoginManager.reset` tries to apply a pending keychain change before the SDK is reset, and stops the old token store from changing the keychain after that.
 - A crash when the open chat creating UI is removed while the room creating request is in progress.
 
 ### Changed
 
+- Behavior change: `API.Auth.refreshAccessToken` and the login flow no longer report a failure when the token itself is obtained but cannot be stored to the keychain. As an exception, the login flow still fails with `errSecMissingEntitlement` (-34018), because this error does not recover until the app relaunches. Observe the new `.LineSDKAccessTokenDidFailToPersist` notification if you need to detect or report such storing failures. The underlying error is available in the `userInfo` dictionary under the `LineSDKNotificationKey.persistingError` key.
 - Fall back directly to web login when the LINE app universal link cannot open. The SDK no longer sends login requests through the `lineauth2` URL scheme.
 
 ## [5.17.0] - 2026-07-23

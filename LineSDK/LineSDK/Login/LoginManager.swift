@@ -118,11 +118,13 @@ public final class LoginManager: @unchecked Sendable /* Sendable is ensured by t
         lock.lock()
 
         let cancelledProcess = cleanCurrentProcess()
+        let tokenStore = AccessTokenStore._shared
         configureSDK(nil)
         setup = false
 
         lock.unlock()
 
+        tokenStore?.invalidate()
         cancelledProcess?.cancelDueToReset()
     }
 
@@ -282,7 +284,7 @@ public final class LoginManager: @unchecked Sendable /* Sendable is ensured by t
         }
 
         // Everything goes fine now. Store token.
-        try AccessTokenStore.shared.setCurrentToken(token)
+        try AccessTokenStore.shared.setLoginToken(token)
         return LoginResult.init(
             accessToken: token,
             permissions: Set(token.permissions),

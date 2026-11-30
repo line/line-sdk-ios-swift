@@ -36,7 +36,8 @@ extension API {
         ///            `.currentMainOrAsync`. For more information, see `CallbackQueue`.
         ///   - completion: The completion closure to be invoked when the access token is refreshed.
         /// If the token refresh process finishes successfully, the refreshed access token will be
-        /// automatically stored in the keychain for later use and you will get a
+        /// automatically stored in the keychain for later use (if the keychain is temporarily unavailable,
+        /// the token is kept in memory and stored later) and you will get a
         /// `.LineSDKAccessTokenDidUpdate` notification. Normally, you don't need to refresh the access token
         /// manually because any API call will attempt to refresh the access token if necessary.
         ///
@@ -57,7 +58,7 @@ extension API {
                 case .success(let newToken):
                     do {
                         let combinedToken = try AccessToken(token: newToken, currentIDTokenRaw: token.IDTokenRaw)
-                        try AccessTokenStore.shared.setCurrentToken(combinedToken)
+                        AccessTokenStore.shared.setCurrentToken(combinedToken)
                         completion(.success(combinedToken))
                     } catch {
                         completion(.failure(error.sdkError))
@@ -74,7 +75,8 @@ extension API {
         /// - Throws: An `LineSDKError` if something wrong happens.
         ///
         /// If the token refresh process finishes successfully, the refreshed access token will be
-        /// automatically stored in the keychain for later use and you will get a
+        /// automatically stored in the keychain for later use (if the keychain is temporarily unavailable,
+        /// the token is kept in memory and stored later) and you will get a
         /// `.LineSDKAccessTokenDidUpdate` notification. Normally, you don't need to refresh the access token
         /// manually because any API call will attempt to refresh the access token if necessary.
         public static func refreshAccessToken() async throws -> AccessToken {
