@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- A crash when the open chat creating UI is removed while the room creating request is in progress.
+
 ### Changed
 
 - Fall back directly to web login when the LINE app universal link cannot open. The SDK no longer sends login requests through the `lineauth2` URL scheme.
