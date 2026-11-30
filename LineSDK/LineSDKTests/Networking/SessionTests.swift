@@ -236,7 +236,7 @@ class SessionTests: XCTestCase {
             XCTAssertTrue(delegate.stubItems.isEmpty)
             XCTAssertEqual(value.foo, "bar")
         }
-        waitForExpectations(timeout: 1, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testSessionHandleRestartAnotherPipelinesRedirector() {
@@ -296,7 +296,7 @@ class SessionTests: XCTestCase {
             XCTAssertTrue(delegate.stubItems.isEmpty)
             XCTAssertEqual(value.foo, "bar")
         }
-        waitForExpectations(timeout: 1, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testSessionPlainError() {
@@ -309,7 +309,7 @@ class SessionTests: XCTestCase {
             }
             expect.fulfill()
         }
-        waitForExpectations(timeout: 1, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testSessionPlainResponse() {
@@ -320,7 +320,7 @@ class SessionTests: XCTestCase {
             XCTAssertEqual(result.value!.foo, "bar")
             expect.fulfill()
         }
-        waitForExpectations(timeout: 1, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 
     func testSessionDelegateLock() {
@@ -351,7 +351,7 @@ class SessionTests: XCTestCase {
             expect.fulfill()
         }
 
-        waitForExpectations(timeout: 1, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 }
 

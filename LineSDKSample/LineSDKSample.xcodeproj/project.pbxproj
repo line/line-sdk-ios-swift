@@ -17,6 +17,7 @@
 		4B8D531B28C6D12600E9E3E3 /* LineSDK.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4B8D531A28C6D12600E9E3E3 /* LineSDK.framework */; };
 		4B8D531C28C6D12600E9E3E3 /* LineSDK.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 4B8D531A28C6D12600E9E3E3 /* LineSDK.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		4B90589F21006E9C004D717F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B90589E21006E9C004D717F /* AppDelegate.swift */; };
+		4B5CE0022F9A000100D717F0 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B5CE0012F9A000100D717F0 /* SceneDelegate.swift */; };
 		4B9058A121006E9C004D717F /* LoginViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B9058A021006E9C004D717F /* LoginViewController.swift */; };
 		4B9058A421006E9C004D717F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 4B9058A221006E9C004D717F /* Main.storyboard */; };
 		4B9058A621006E9C004D717F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4B9058A521006E9C004D717F /* Assets.xcassets */; };
@@ -104,6 +105,7 @@
 		4B8D531A28C6D12600E9E3E3 /* LineSDK.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = LineSDK.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		4B90589B21006E9B004D717F /* LineSDKSample.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LineSDKSample.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4B90589E21006E9C004D717F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		4B5CE0012F9A000100D717F0 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		4B9058A021006E9C004D717F /* LoginViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginViewController.swift; sourceTree = "<group>"; };
 		4B9058A321006E9C004D717F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		4B9058A521006E9C004D717F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -223,6 +225,7 @@
 				4BCD27A12114031B00B90D8F /* Login */,
 				4BCD279C2113FE9000B90D8F /* Utils */,
 				4B90589E21006E9C004D717F /* AppDelegate.swift */,
+				4B5CE0012F9A000100D717F0 /* SceneDelegate.swift */,
 				4B9058A221006E9C004D717F /* Main.storyboard */,
 				4B9058A521006E9C004D717F /* Assets.xcassets */,
 				4B9058A721006E9C004D717F /* LaunchScreen.storyboard */,
@@ -493,6 +496,7 @@
 				4B38A3F122FA77A700A21F05 /* NotificationToken.swift in Sources */,
 				4BCD27982113F95700B90D8F /* UserProfileViewController.swift in Sources */,
 				4B90589F21006E9C004D717F /* AppDelegate.swift in Sources */,
+				4B5CE0022F9A000100D717F0 /* SceneDelegate.swift in Sources */,
 				4B121F132249DE4000473132 /* SampleUIHomeViewController.swift in Sources */,
 				BD1081521DA6442B9F29E151 /* SampleChannelSettings.swift in Sources */,
 			);
