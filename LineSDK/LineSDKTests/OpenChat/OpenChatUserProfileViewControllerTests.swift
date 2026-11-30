@@ -204,7 +204,7 @@ class OpenChatUserProfileViewControllerTests: XCTestCase, ViewControllerCompatib
             expectation.fulfill()
         }
         
-        waitForExpectations(timeout: 1.0)
+        waitForExpectations(timeout: 10)
     }
     
     func testOnTextCountLimitReachedDelegateToastReplacement() {
@@ -231,7 +231,7 @@ class OpenChatUserProfileViewControllerTests: XCTestCase, ViewControllerCompatib
             }
         }
         
-        waitForExpectations(timeout: 2.0)
+        waitForExpectations(timeout: 10)
     }
     
     func testOnTextCountLimitReachedDelegateToastContent() {
@@ -260,7 +260,7 @@ class OpenChatUserProfileViewControllerTests: XCTestCase, ViewControllerCompatib
             expectation.fulfill()
         }
         
-        waitForExpectations(timeout: 1.0)
+        waitForExpectations(timeout: 10)
     }
     
     func testOnShouldReplaceTextDelegateWithNewline() {

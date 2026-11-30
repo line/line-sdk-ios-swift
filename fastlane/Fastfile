@@ -1,12 +1,21 @@
 default_platform(:ios)
 
+XCODE_VERSION = "27.2"
+
 platform :ios do
 
-  before_all do
-    begin
-        xcodes(version: "26.6", select_for_current_build_only: true)
-    rescue => ex
+  before_all do |lane|
+    if is_ci
+      # The workflows select Xcode with DEVELOPER_DIR.
+      ensure_xcode_version(version: XCODE_VERSION)
+    else
+      begin
+        xcodes(version: XCODE_VERSION, select_for_current_build_only: true)
+      rescue => ex
+        # Do not release with an unexpected Xcode version.
+        raise if lane == :release
         UI.error("Failed when switching to Xcode version: #{ex}")
+      end
     end
   end
 
@@ -24,14 +33,16 @@ platform :ios do
     swift_version = ENV["SWIFT_VERSION"] || "6.0"
     run_tests(
         workspace: "LineSDK.xcworkspace",
-        devices: ["iPhone 16"],
+        devices: ["iPhone 17"],
+        prelaunch_simulator: true,
         scheme: "LineSDK",
         xcargs: "SWIFT_VERSION=#{swift_version}"
     )
 
     run_tests(
         workspace: "LineSDK.xcworkspace",
-        devices: ["iPhone 16"],
+        devices: ["iPhone 17"],
+        prelaunch_simulator: true,
         scheme: "LineSDKObjC",
         xcargs: "SWIFT_VERSION=#{swift_version}"
     )
@@ -44,7 +55,8 @@ platform :ios do
     # Run tests with code coverage enabled
     run_tests(
         workspace: "LineSDK.xcworkspace",
-        devices: ["iPhone 16"],
+        devices: ["iPhone 17"],
+        prelaunch_simulator: true,
         scheme: "LineSDK",
         xcargs: "SWIFT_VERSION=#{swift_version}",
         code_coverage: true,
@@ -93,7 +105,8 @@ platform :ios do
 
     run_tests(
         workspace: "LineSDK.xcworkspace",
-        devices: ["iPhone 16"],
+        devices: ["iPhone 17"],
+        prelaunch_simulator: true,
         scheme: "LineSDKSample",
         result_bundle: true,
         output_directory: "./test_output",
@@ -115,15 +128,7 @@ platform :ios do
 
   lane :lint_spm do
     sdk_path = `xcrun --sdk iphonesimulator --show-sdk-path`.strip
-    swiftc_flags = [
-        "-sdk", sdk_path,
-        "-target", "arm64-apple-ios18.0-simulator"
-    ].map { |flag| "-Xswiftc #{flag}" }
-    cc_flags = [
-        "-isysroot", sdk_path
-    ].map { |flag| "-Xcc #{flag}" }
-
-    sh("swift build #{swiftc_flags.join(' ')} #{cc_flags.join(' ')}")
+    sh("swift build --sdk #{sdk_path} --triple arm64-apple-ios18.0-simulator")
   end
 
   desc "Release a new version."

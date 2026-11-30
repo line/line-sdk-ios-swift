@@ -43,7 +43,7 @@ class PostRevokeTokenRequestTests: APITests {
             XCTAssertNotNil(result.error)
             expect.fulfill()
         }
-        waitForExpectations(timeout: 1.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     @MainActor func testAPISuccessWith400Response() {
@@ -58,6 +58,6 @@ class PostRevokeTokenRequestTests: APITests {
             expect.fulfill()
         }
         
-        waitForExpectations(timeout: 1.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 }

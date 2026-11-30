@@ -5,10 +5,16 @@ on:
     - cron: '0 22 * * *'  # Run at UTC 22:00 daily (JST 07:00)
   workflow_dispatch:      # Allow manual trigger
 
+env:
+  # Keep this the same as XCODE_VERSION in fastlane/Fastfile.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  # The default timeout (3 seconds) is too short for a busy runner.
+  FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: 60
+
 jobs:
   login_tests:
     name: Run Login Tests
-    runs-on: macos-15
+    runs-on: xcode-27
     environment: "Login Test Env"  # Use specified GitHub environment
     
     steps:

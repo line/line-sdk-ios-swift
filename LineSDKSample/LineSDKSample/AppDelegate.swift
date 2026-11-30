@@ -25,9 +25,6 @@ import LineSDK
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
-    var window: UIWindow?
-
-
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool
@@ -43,25 +40,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             fatalError("Please set correct channel ID in Config.xcconfig file.")
         }
         
-        window!.tintColor = UIColor(red: 91 / 255, green: 192 / 255, blue: 110 / 255, alpha: 1.0)
-        
         return true
     }
-
-    func application(
-        _ application: UIApplication,
-        open url: URL,
-        options: [UIApplication.OpenURLOptionsKey : Any] = [:]) -> Bool
-    {
-        return LoginManager.shared.application(application, open: url, options: options)
-    }
-    
-    func application(
-        _ application: UIApplication,
-        continue userActivity: NSUserActivity,
-        restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool
-    {
-        return LoginManager.shared.application(application, open: userActivity.webpageURL)
-    }
-
 }
