@@ -28,6 +28,8 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
 
     override func setUp() async throws {
         LoginManager.shared.setup(channelID: "123", universalLinkURL: nil)
+        // Do not let a delayed retry run in the background of a test.
+        AccessTokenStore.shared.persistenceRetryExecutor = { _, _ in }
         try? AccessTokenStore.shared.removeCurrentAccessToken()
     }
 
@@ -58,6 +60,7 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
     private func restoreKeychainFunctions() {
         KeychainStore.secItemUpdate = SecItemUpdate
         KeychainStore.secItemAdd = SecItemAdd
+        KeychainStore.secItemDelete = SecItemDelete
     }
 
     private func tokenInKeychain() -> AccessToken? {
@@ -70,9 +73,28 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
     }
 
     // Makes lifecycle-triggered retries run synchronously so tests do not depend on background
-    // dispatch timing.
+    // dispatch timing. Delayed retries are ignored.
     private func useSynchronousRetryExecutor() {
-        AccessTokenStore.shared.persistenceRetryExecutor = { $0() }
+        AccessTokenStore.shared.persistenceRetryExecutor = { delay, work in
+            if delay == 0 { work() }
+        }
+    }
+
+    private func assertPendingTokenIsStored(
+        on name: Notification.Name, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        useSynchronousRetryExecutor()
+        let token = makeToken(value: "token1")
+
+        breakKeychainWriting()
+        AccessTokenStore.shared.setCurrentToken(token)
+        XCTAssertTrue(AccessTokenStore.shared.isTokenPersistencePending, file: file, line: line)
+
+        restoreKeychainFunctions()
+        NotificationCenter.default.post(name: name, object: nil)
+
+        XCTAssertFalse(AccessTokenStore.shared.isTokenPersistencePending, file: file, line: line)
+        XCTAssertEqual(tokenInKeychain(), token, file: file, line: line)
     }
 
     func testSetCurrentTokenStoresToKeychain() {
@@ -137,35 +159,121 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
     }
 
     func testPendingTokenIsStoredWhenAppBecomesActive() {
-        useSynchronousRetryExecutor()
+        assertPendingTokenIsStored(on: UIApplication.didBecomeActiveNotification)
+    }
+
+    func testPendingTokenIsStoredWhenProtectedDataBecomesAvailable() {
+        assertPendingTokenIsStored(on: UIApplication.protectedDataDidBecomeAvailableNotification)
+    }
+
+    func testPendingTokenIsStoredWhenAppWillResignActive() {
+        assertPendingTokenIsStored(on: UIApplication.willResignActiveNotification)
+    }
+
+    func testPendingTokenIsStoredWhenAppEntersBackground() {
+        assertPendingTokenIsStored(on: UIApplication.didEnterBackgroundNotification)
+    }
+
+    func testDelayedRetriesAreBounded() {
+        var delays: [TimeInterval] = []
+        AccessTokenStore.shared.persistenceRetryExecutor = { delay, work in
+            delays.append(delay)
+            work()
+        }
+
+        breakKeychainWriting()
+        AccessTokenStore.shared.setCurrentToken(makeToken(value: "token1"))
+
+        XCTAssertEqual(delays, AccessTokenStore.persistenceRetryDelays)
+        XCTAssertTrue(AccessTokenStore.shared.isTokenPersistencePending)
+    }
+
+    func testDelayedRetryStoresPendingToken() {
         let token = makeToken(value: "token1")
+        AccessTokenStore.shared.persistenceRetryExecutor = { _, work in
+            MainActor.assumeIsolated { self.restoreKeychainFunctions() }
+            work()
+        }
 
         breakKeychainWriting()
         AccessTokenStore.shared.setCurrentToken(token)
-        XCTAssertTrue(AccessTokenStore.shared.isTokenPersistencePending)
-
-        restoreKeychainFunctions()
-        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
 
         XCTAssertFalse(AccessTokenStore.shared.isTokenPersistencePending)
         XCTAssertEqual(tokenInKeychain(), token)
     }
 
-    func testPendingTokenIsStoredWhenProtectedDataBecomesAvailable() {
-        useSynchronousRetryExecutor()
+    func testReadingCurrentTokenIsNotBlockedByKeychainAccess() {
         let token = makeToken(value: "token1")
-
         breakKeychainWriting()
         AccessTokenStore.shared.setCurrentToken(token)
-        XCTAssertTrue(AccessTokenStore.shared.isTokenPersistencePending)
 
-        restoreKeychainFunctions()
-        NotificationCenter.default.post(
-            name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil
-        )
+        let entered = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        KeychainStore.secItemUpdate = { _, _ in
+            entered.signal()
+            release.wait()
+            return errSecNotAvailable
+        }
 
-        XCTAssertFalse(AccessTokenStore.shared.isTokenPersistencePending)
-        XCTAssertEqual(tokenInKeychain(), token)
+        let store = AccessTokenStore.shared
+        let retried = expectation(description: "retry finishes")
+        DispatchQueue.global().async {
+            store.retryPendingTokenPersistence()
+            retried.fulfill()
+        }
+        XCTAssertEqual(entered.wait(timeout: .now() + 5), .success)
+
+        let read = expectation(description: "current is readable")
+        DispatchQueue.global().async {
+            XCTAssertEqual(store.current, token)
+            XCTAssertTrue(store.isTokenPersistencePending)
+            read.fulfill()
+        }
+        wait(for: [read], timeout: 5)
+
+        release.signal()
+        wait(for: [retried], timeout: 5)
+    }
+
+    func testTokenChangedDuringKeychainAccessIsStored() {
+        let token1 = makeToken(value: "token1")
+        let token2 = makeToken(value: "token2")
+        breakKeychainWriting()
+        AccessTokenStore.shared.setCurrentToken(token1)
+
+        let entered = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        KeychainStore.secItemAdd = SecItemAdd
+        nonisolated(unsafe) var blocked = false
+        KeychainStore.secItemUpdate = { query, attributes in
+            if !blocked {
+                blocked = true
+                entered.signal()
+                release.wait()
+            }
+            return SecItemUpdate(query, attributes)
+        }
+
+        let store = AccessTokenStore.shared
+        let finished = expectation(description: "both writings finish")
+        finished.expectedFulfillmentCount = 2
+        DispatchQueue.global().async {
+            store.retryPendingTokenPersistence()
+            finished.fulfill()
+        }
+        XCTAssertEqual(entered.wait(timeout: .now() + 5), .success)
+        DispatchQueue.global().async {
+            store.setCurrentToken(token2)
+            finished.fulfill()
+        }
+        let changed = expectation(
+            for: NSPredicate { _, _ in store.current == token2 }, evaluatedWith: nil, handler: nil)
+        wait(for: [changed], timeout: 5)
+        release.signal()
+        wait(for: [finished], timeout: 5)
+
+        XCTAssertFalse(store.isTokenPersistencePending)
+        XCTAssertEqual(tokenInKeychain(), token2)
     }
 
     func testNewTokenOverridesPendingState() {
@@ -216,6 +324,72 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
         XCTAssertNil(AccessTokenStore.shared.current)
 
         waitForExpectations(timeout: 1.0, handler: nil)
+    }
+
+    func testRemoveTokenIsRetriedWhenKeychainIsUnavailable() {
+        useSynchronousRetryExecutor()
+        let oldToken = makeToken(value: "old")
+        AccessTokenStore.shared.setCurrentToken(oldToken)
+        breakKeychainWriting()
+        AccessTokenStore.shared.setCurrentToken(makeToken(value: "new"))
+
+        KeychainStore.secItemDelete = { _ in errSecNotAvailable }
+        expectation(forNotification: .LineSDKAccessTokenDidRemove, object: nil, handler: nil)
+        XCTAssertThrowsError(try AccessTokenStore.shared.removeCurrentAccessToken())
+        waitForExpectations(timeout: 1.0, handler: nil)
+
+        XCTAssertNil(AccessTokenStore.shared.current)
+        XCTAssertTrue(AccessTokenStore.shared.isTokenPersistencePending)
+        XCTAssertEqual(tokenInKeychain(), oldToken)
+
+        restoreKeychainFunctions()
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertFalse(AccessTokenStore.shared.isTokenPersistencePending)
+        XCTAssertNil(tokenInKeychain())
+    }
+
+    func testNewTokenOverridesPendingRemoval() {
+        useSynchronousRetryExecutor()
+        AccessTokenStore.shared.setCurrentToken(makeToken(value: "old"))
+        KeychainStore.secItemDelete = { _ in errSecNotAvailable }
+        XCTAssertThrowsError(try AccessTokenStore.shared.removeCurrentAccessToken())
+
+        restoreKeychainFunctions()
+        let newToken = makeToken(value: "new")
+        AccessTokenStore.shared.setCurrentToken(newToken)
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+
+        XCTAssertEqual(AccessTokenStore.shared.current, newToken)
+        XCTAssertEqual(tokenInKeychain(), newToken)
+    }
+
+    func testResetStoresPendingToken() {
+        let token = makeToken(value: "token1")
+        breakKeychainWriting()
+        AccessTokenStore.shared.setCurrentToken(token)
+
+        restoreKeychainFunctions()
+        LoginManager.shared.reset()
+        LoginManager.shared.setup(channelID: "123", universalLinkURL: nil)
+
+        XCTAssertEqual(AccessTokenStore.shared.current, token)
+    }
+
+    func testRetainedStoreDoesNotChangeKeychainAfterReset() {
+        useSynchronousRetryExecutor()
+        let oldStore = AccessTokenStore.shared
+        breakKeychainWriting()
+        oldStore.setCurrentToken(makeToken(value: "stale"))
+        LoginManager.shared.reset()
+
+        restoreKeychainFunctions()
+        LoginManager.shared.setup(channelID: "123", universalLinkURL: nil)
+        let token = makeToken(value: "fresh")
+        AccessTokenStore.shared.setCurrentToken(token)
+
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        oldStore.retryPendingTokenPersistence()
+        XCTAssertEqual(tokenInKeychain(), token)
     }
 
     func testRefreshFlowSucceedsWhenKeychainIsUnavailable() {

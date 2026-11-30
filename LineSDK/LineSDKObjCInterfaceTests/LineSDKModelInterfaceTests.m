@@ -72,8 +72,10 @@
 - (void)testAccessTokenStoreNotificationDefinition {
     XCTAssertNotNil(NSNotification.LineSDKAccessTokenDidUpdate);
     XCTAssertNotNil(NSNotification.LineSDKAccessTokenDidRemove);
+    XCTAssertNotNil(NSNotification.LineSDKAccessTokenDidFailToPersist);
     XCTAssertNotNil(NSNotification.LineSDKOldAccessTokenKey);
     XCTAssertNotNil(NSNotification.LineSDKNewAccessTokenKey);
+    XCTAssertNotNil(NSNotification.LineSDKPersistingErrorKey);
 }
 
 - (void)testUserProfileInterface {

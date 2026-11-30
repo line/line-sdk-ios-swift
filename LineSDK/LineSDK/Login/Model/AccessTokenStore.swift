@@ -25,23 +25,25 @@ extension Notification.Name {
     /// Sent when the LINE SDK detects that the current token has been updated. This means that the user has
     /// authorized your app and your app has obtained an access token. Normally, the new token is also stored
     /// in the keychain. If the keychain is temporarily unavailable, the token is kept in memory and the SDK
-    /// stores it to the keychain later when the app becomes active or protected data becomes available. The
+    /// retries to store it to the keychain later. The
     /// `object` property of the posted `Notification` object contains the new access token. The `userInfo`
     /// dictionary of the posted `Notification` object contains the new access token under the
     /// `LineSDKNotificationKey.newAccessToken` key. If an access token has previously existed, it will be under
     /// the `LineSDKNotificationKey.oldAccessToken` key.
     public static let LineSDKAccessTokenDidUpdate = Notification.Name("com.linecorp.linesdk.AccessTokenDidUpdate")
     
-    /// Sent when the LINE SDK removes the current access token from the keychain. This normally happens
-    /// when you log out the user or call the `revokeToken` method. An expired access token is not
+    /// Sent when the LINE SDK removes the current access token. This normally happens when you log out the
+    /// user or call the `revokeToken` method. If the keychain is temporarily unavailable, the token is removed
+    /// from memory and the SDK retries to remove it from the keychain later. An expired access token is not
     /// automatically removed since the access token is refreshed when it is used to make an API call.
     /// The `object` property of the posted `Notification` object contains the removed access token.
     public static let LineSDKAccessTokenDidRemove = Notification.Name("com.linecorp.linesdk.AccessTokenDidRemove")
 
     /// Sent when the LINE SDK fails to store the current access token to the keychain. This can happen when
     /// the keychain is temporarily unavailable (for example, `errSecNotAvailable`). The token is kept in
-    /// memory and keeps working for the current session, and the SDK retries the storing when the app
-    /// becomes active or protected data becomes available; this notification is sent again if a retry fails.
+    /// memory and keeps working for the current session. The SDK retries the storing after a short delay, when
+    /// the app becomes active or inactive, when it enters the background, and when protected data becomes
+    /// available. This notification is sent again if a retry fails. It can be sent from any thread.
     /// The `object` property of the posted `Notification` object contains the access token which failed to
     /// be stored. The `userInfo` dictionary contains the underlying error under the
     /// `LineSDKNotificationKey.persistingError` key. Observe this notification if you want to log or report
@@ -152,7 +154,7 @@ final public class AccessTokenStore: @unchecked Sendable {
     }
 
     deinit {
-        lifecycleObservers.forEach(NotificationCenter.default.removeObserver)
+        lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
     private let lock = NSLock()
@@ -172,102 +174,181 @@ final public class AccessTokenStore: @unchecked Sendable {
         }
     }
 
-    // Whether the `current` token failed to be stored to the keychain and is waiting for another
-    // persistence attempt. Guarded by `lock`.
-    private var _tokenPersistencePending = false
+    // A keychain change which is not applied yet. The in-memory state is the source of truth.
+    private enum PendingKeychainOperation: Equatable {
+        case store(AccessToken)
+        case remove
+    }
+
+    private struct KeychainOperationFailure {
+        let operation: PendingKeychainOperation
+        let error: Error
+    }
+
+    // Guarded by `lock`.
+    private var _pendingOperation: PendingKeychainOperation?
+
+    // Set when this store is replaced by `LoginManager.reset`. Guarded by `keychainLock`.
+    private var invalidated = false
+
+    // Serializes the keychain access. A keychain call can block when securityd is unresponsive, so it must not
+    // run while `lock` is held. Otherwise, reading `current` blocks too. Acquire this lock before `lock`.
+    private let keychainLock = NSLock()
+
+    // Whether the latest change of the token is waiting for another attempt to reach the keychain.
     var isTokenPersistencePending: Bool {
         lock.lock()
         defer { lock.unlock() }
-        return _tokenPersistencePending
+        return _pendingOperation != nil
     }
 
     private var lifecycleObservers: [NSObjectProtocol] = []
 
-    // Executes a pending-persistence retry, off the main thread by default since keychain calls can
-    // block when securityd is unresponsive. Tests replace this to run retries synchronously.
-    var persistenceRetryExecutor: (@escaping @Sendable () -> Void) -> Void = { work in
-        DispatchQueue.global(qos: .utility).async(execute: work)
+    // Delays of the retries which follow a failed change. After them, only lifecycle events trigger a retry.
+    static let persistenceRetryDelays: [TimeInterval] = [1, 4]
+
+    // Executes a retry after a delay, off the main thread by default. The expiring activity lets a retry finish
+    // when the app is moving to the background. Tests replace this to control the execution.
+    var persistenceRetryExecutor: (TimeInterval, @escaping @Sendable () -> Void) -> Void = { delay, work in
+        let perform: @Sendable () -> Void = {
+            ProcessInfo.processInfo.performExpiringActivity(
+                withReason: "com.linecorp.linesdk.tokenPersistence"
+            ) { expired in
+                if !expired { work() }
+            }
+        }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + delay, execute: perform)
     }
 
     func setCurrentToken(_ token: AccessToken) {
-        guard current != token else { return }
-
         lock.lock()
-        var persistenceError: Error?
-        do {
-            try keychainStore.set(token, configuration: configuration, version: storeVersion)
-            _tokenPersistencePending = false
-        } catch {
-            // The keychain can be temporarily unavailable (typically `errSecNotAvailable` when securityd is
-            // unreachable). Keep the token in memory so the current session continues with the new token and
-            // the consumed refresh token is not sent again. The keychain writing will be retried later.
-            _tokenPersistencePending = true
-            persistenceError = error
-        }
-
-        var userInfo = [LineSDKNotificationKey.newAccessToken: token]
-        if let old = _current {
-            userInfo[LineSDKNotificationKey.oldAccessToken] = old
-        }
-        _current = token
-        lock.unlock()
-
-        NotificationCenter.default.post(name: .LineSDKAccessTokenDidUpdate, object: token, userInfo: userInfo)
-        if let error = persistenceError {
-            logTokenPersistenceFailure(error)
-            NotificationCenter.default.post(
-                name: .LineSDKAccessTokenDidFailToPersist,
-                object: token,
-                userInfo: [LineSDKNotificationKey.persistingError: error]
-            )
-        }
-    }
-
-    // Retries to store the in-memory token when a previous keychain writing failed.
-    func retryPendingTokenPersistence() {
-        lock.lock()
-        guard _tokenPersistencePending, let token = _current else {
+        let old = _current
+        guard old != token else {
             lock.unlock()
             return
         }
-        var persistenceError: Error?
-        do {
-            try keychainStore.set(token, configuration: configuration, version: storeVersion)
-            _tokenPersistencePending = false
-        } catch {
-            // Keychain is still unavailable. Keep the pending state and wait for the next chance.
-            persistenceError = error
-        }
+        // Change the memory first. If the keychain is temporarily unavailable (typically `errSecNotAvailable`
+        // when securityd is unreachable), the current session continues with the new token and the consumed
+        // refresh token is not sent again. The keychain writing will be retried later.
+        _current = token
+        _pendingOperation = .store(token)
         lock.unlock()
 
-        if let error = persistenceError {
-            Log.print("Retrying token persistence failed again: \(error)")
-            NotificationCenter.default.post(
-                name: .LineSDKAccessTokenDidFailToPersist,
-                object: token,
-                userInfo: [LineSDKNotificationKey.persistingError: error]
-            )
-        } else {
-            Log.print("The pending access token is now stored to keychain successfully.")
+        let failure = performPendingKeychainOperation()
+
+        var userInfo = [LineSDKNotificationKey.newAccessToken: token]
+        if let old = old {
+            userInfo[LineSDKNotificationKey.oldAccessToken] = old
+        }
+        NotificationCenter.default.post(name: .LineSDKAccessTokenDidUpdate, object: token, userInfo: userInfo)
+
+        if let failure = failure {
+            logKeychainFailure(failure.error)
+            notifyPersistenceFailure(failure)
+            scheduleRetry()
+        }
+    }
+
+    // Retries the keychain change when a previous attempt failed.
+    func retryPendingTokenPersistence() {
+        guard isTokenPersistencePending else { return }
+        if let failure = performPendingKeychainOperation() {
+            Log.print("Retrying the pending keychain operation failed again: \(failure.error)")
+            notifyPersistenceFailure(failure)
+        }
+    }
+
+    // Makes a last attempt to apply the pending change, then stops this store from accessing the keychain.
+    // Other objects can still hold this store. Without this, a later retry overwrites the data of a newer store.
+    func invalidate() {
+        lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        lifecycleObservers = []
+
+        keychainLock.lock()
+        defer { keychainLock.unlock() }
+        if let failure = performPendingKeychainOperationLocked() {
+            Log.print("The pending keychain operation is discarded by reset: \(failure.error)")
+        }
+        invalidated = true
+    }
+
+    private func performPendingKeychainOperation() -> KeychainOperationFailure? {
+        keychainLock.lock()
+        defer { keychainLock.unlock() }
+        return performPendingKeychainOperationLocked()
+    }
+
+    // Call this only when `keychainLock` is held.
+    private func performPendingKeychainOperationLocked() -> KeychainOperationFailure? {
+        guard !invalidated else { return nil }
+
+        lock.lock()
+        let pending = _pendingOperation
+        lock.unlock()
+        guard let operation = pending else { return nil }
+
+        do {
+            switch operation {
+            case .store(let token):
+                try keychainStore.set(token, configuration: configuration, version: storeVersion)
+            case .remove:
+                let key = storeVersion.tokenKey(for: configuration)
+                if try keychainStore.contains(key) {
+                    try keychainStore.remove(key)
+                }
+            }
+        } catch {
+            return KeychainOperationFailure(operation: operation, error: error)
+        }
+
+        // The token can change during the keychain access. Keep the newer operation in that case.
+        lock.lock()
+        if _pendingOperation == operation {
+            _pendingOperation = nil
+        }
+        lock.unlock()
+        return nil
+    }
+
+    private func notifyPersistenceFailure(_ failure: KeychainOperationFailure) {
+        guard case .store(let token) = failure.operation else { return }
+        NotificationCenter.default.post(
+            name: .LineSDKAccessTokenDidFailToPersist,
+            object: token,
+            userInfo: [LineSDKNotificationKey.persistingError: failure.error]
+        )
+    }
+
+    private func scheduleRetry(attempt: Int = 0) {
+        guard attempt < Self.persistenceRetryDelays.count else { return }
+        persistenceRetryExecutor(Self.persistenceRetryDelays[attempt]) { [weak self] in
+            guard let self = self, self.isTokenPersistencePending else { return }
+            self.retryPendingTokenPersistence()
+            if self.isTokenPersistencePending {
+                self.scheduleRetry(attempt: attempt + 1)
+            }
         }
     }
 
     private func setupTokenPersistenceRetryObservers() {
+        // The events for leaving the foreground are the last chance before the system terminates the app.
         let names: [Notification.Name] = [
             UIApplication.didBecomeActiveNotification,
-            UIApplication.protectedDataDidBecomeAvailableNotification
+            UIApplication.protectedDataDidBecomeAvailableNotification,
+            UIApplication.willResignActiveNotification,
+            UIApplication.didEnterBackgroundNotification
         ]
         lifecycleObservers = names.map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
                 guard let self = self, self.isTokenPersistencePending else { return }
-                self.persistenceRetryExecutor {
-                    self.retryPendingTokenPersistence()
+                self.persistenceRetryExecutor(0) { [weak self] in
+                    self?.retryPendingTokenPersistence()
                 }
             }
         }
     }
 
-    private func logTokenPersistenceFailure(_ error: Error) {
+    private func logKeychainFailure(_ error: Error) {
         Task { @MainActor in
             let application = UIApplication.shared
             let state: String
@@ -278,34 +359,33 @@ final public class AccessTokenStore: @unchecked Sendable {
             @unknown default: state = "unknown"
             }
             Log.print(
-                "Writing token to keychain failed: \(error). The token is kept in memory and LineSDK will " +
-                "retry the writing when the app becomes active or protected data becomes available. " +
+                "Changing token in keychain failed: \(error). The change is kept in memory and LineSDK will " +
+                "retry it later. " +
                 "(applicationState: \(state), " +
                 "isProtectedDataAvailable: \(application.isProtectedDataAvailable))"
             )
         }
     }
 
+    // The in-memory token is always cleared. If the keychain operation fails, this method throws the error and
+    // the removal is retried later. This prevents a revoked token from being used in the current session.
     func removeCurrentAccessToken() throws {
         lock.lock()
-        _tokenPersistencePending = false
+        let token = _current
+        _current = nil
+        _pendingOperation = .remove
         lock.unlock()
 
-        let key = storeVersion.tokenKey(for: configuration)
-        if try keychainStore.contains(key) {
-            try keychainStore.remove(key)
+        let failure = performPendingKeychainOperation()
+
+        if let token = token {
+            NotificationCenter.default.post(name: .LineSDKAccessTokenDidRemove, object: token, userInfo: nil)
         }
 
-        // TODO: We need to consider the location of setting `nil` carefully.
-        // In normal case if keychainStore works well, everything should be fine.
-        // But what will happen if revoke request succeeded, then keychain operation fails?
-        // Now `current` is kept in that case since the throws above skip the code below.
-        //
-        // The in-memory token needs to be cleared even when the keychain does not contain
-        // the key. A pending token which failed to be stored only exists in memory.
-        if let token = current {
-            current = nil
-            NotificationCenter.default.post(name: .LineSDKAccessTokenDidRemove, object: token, userInfo: nil)
+        if let failure = failure {
+            logKeychainFailure(failure.error)
+            scheduleRetry()
+            throw failure.error
         }
     }
 }

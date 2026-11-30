@@ -6,7 +6,9 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- Keep the refreshed access token in memory when storing it to the keychain fails (such as `errSecNotAvailable` when the keychain service is temporarily unavailable). The current session continues with the new token and the consumed refresh token is not sent again. The SDK retries the keychain writing when the app becomes active or protected data becomes available.
+- Keep the refreshed access token in memory when storing it to the keychain fails (such as `errSecNotAvailable` when the keychain service is temporarily unavailable). The current session continues with the new token and the consumed refresh token is not sent again. The SDK retries the keychain writing after a short delay, when the app becomes active or inactive, when it enters the background, and when protected data becomes available.
+- Logout clears the access token in memory even when removing it from the keychain fails. The failure is still reported, and the SDK retries the removal later.
+- `LoginManager.reset` tries to apply a pending keychain change before the SDK is reset, and stops the old token store from changing the keychain after that.
 
 ### Changed
 

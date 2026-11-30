@@ -35,11 +35,12 @@ private let kAttributeSynchronizable = String(kSecAttrSynchronizable)
 /// Only features used in LINE SDK are added.
 struct KeychainStore {
 
-    // Seam for tests to simulate keychain write failures (such as `errSecNotAvailable`),
+    // Seam for tests to simulate keychain failures (such as `errSecNotAvailable`),
     // which cannot be triggered on a normal simulator or device. Never mutated in production code.
     nonisolated(unsafe) static var secItemUpdate: (CFDictionary, CFDictionary) -> OSStatus = SecItemUpdate
     nonisolated(unsafe) static var secItemAdd: (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus
         = SecItemAdd
+    nonisolated(unsafe) static var secItemDelete: (CFDictionary) -> OSStatus = SecItemDelete
 
     struct Options {
         enum ItemClass {
@@ -149,7 +150,7 @@ extension KeychainStore {
     
     func remove(_ key: String) throws {
         let query = options.query
-        let status = SecItemDelete(query as CFDictionary)
+        let status = Self.secItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw keychainError(status)
         }

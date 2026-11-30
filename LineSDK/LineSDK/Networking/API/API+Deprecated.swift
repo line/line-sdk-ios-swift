@@ -33,7 +33,8 @@ extension API {
     ///   - completion: The completion closure to be invoked when the access token is refreshed.
     ///
     /// If the token refresh process finishes successfully, the refreshed access token will be
-    /// automatically stored in the keychain for later use and you will get a
+    /// automatically stored in the keychain for later use (if the keychain is temporarily unavailable,
+    /// the token is kept in memory and stored later) and you will get a
     /// `.LineSDKAccessTokenDidUpdate` notification. Normally, you do not need to refresh the access token
     /// manually because any API call will attempt to refresh the access token if necessary.
     ///

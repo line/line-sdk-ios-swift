@@ -118,11 +118,13 @@ public final class LoginManager: @unchecked Sendable /* Sendable is ensured by t
         lock.lock()
 
         let cancelledProcess = cleanCurrentProcess()
+        let tokenStore = AccessTokenStore._shared
         configureSDK(nil)
         setup = false
 
         lock.unlock()
 
+        tokenStore?.invalidate()
         cancelledProcess?.cancelDueToReset()
     }
 
