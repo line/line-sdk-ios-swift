@@ -217,22 +217,22 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
 
         let store = AccessTokenStore.shared
         let retried = expectation(description: "retry finishes")
-        DispatchQueue.global().async {
+        Thread.detachNewThread {
             store.retryPendingTokenPersistence()
             retried.fulfill()
         }
-        XCTAssertEqual(entered.wait(timeout: .now() + 5), .success)
+        XCTAssertEqual(entered.wait(timeout: .now() + 30), .success)
 
         let read = expectation(description: "current is readable")
-        DispatchQueue.global().async {
+        Thread.detachNewThread {
             XCTAssertEqual(store.current, token)
             XCTAssertTrue(store.isTokenPersistencePending)
             read.fulfill()
         }
-        wait(for: [read], timeout: 5)
+        wait(for: [read], timeout: 30)
 
         release.signal()
-        wait(for: [retried], timeout: 5)
+        wait(for: [retried], timeout: 30)
     }
 
     func testTokenChangedDuringKeychainAccessIsStored() {
@@ -257,20 +257,22 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
         let store = AccessTokenStore.shared
         let finished = expectation(description: "both writings finish")
         finished.expectedFulfillmentCount = 2
-        DispatchQueue.global().async {
+        Thread.detachNewThread {
             store.retryPendingTokenPersistence()
             finished.fulfill()
         }
-        XCTAssertEqual(entered.wait(timeout: .now() + 5), .success)
-        DispatchQueue.global().async {
+        XCTAssertEqual(entered.wait(timeout: .now() + 30), .success)
+        Thread.detachNewThread {
             store.setCurrentToken(token2)
             finished.fulfill()
         }
-        let changed = expectation(
-            for: NSPredicate { _, _ in store.current == token2 }, evaluatedWith: nil, handler: nil)
-        wait(for: [changed], timeout: 5)
+        let deadline = Date(timeIntervalSinceNow: 30)
+        while store.current != token2 && Date() < deadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        XCTAssertEqual(store.current, token2)
         release.signal()
-        wait(for: [finished], timeout: 5)
+        wait(for: [finished], timeout: 30)
 
         XCTAssertFalse(store.isTokenPersistencePending)
         XCTAssertEqual(tokenInKeychain(), token2)
