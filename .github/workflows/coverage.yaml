@@ -7,6 +7,8 @@ on:
 env:
   # Keep this the same as XCODE_VERSION in fastlane/Fastfile.
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  # The default timeout (3 seconds) is too short for a busy runner.
+  FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: 60
 
 jobs:
   coverage:
