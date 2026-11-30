@@ -46,6 +46,14 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
         )
     }
 
+    // Falling back to web login takes several main queue blocks. A fixed delay is not reliable for it.
+    private func waitForLoginRoute(of process: LoginProcess) {
+        let deadline = Date(timeIntervalSinceNow: 10)
+        while process.loginRoute == nil && Date() < deadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+    }
+
     // MARK: - Universal Link Flow Tests
 
     func testUniversalLinkFlowSuccess() {
@@ -78,55 +86,43 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
     }
 
     func testUniversalLinkFailureFallsBackToWeb() {
-        let expect = expectation(description: "universal link failure fallback to web")
-
         let process = createLoginProcess(scopes: [.profile, .openID])
         mockFlowFactory.configureUniversalLinkFailure()
 
         process.start()
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            // Verify Universal Link flow was started and failed
-            XCTAssertNotNil(self.mockFlowFactory.mockUniversalLinkFlow)
-            XCTAssertEqual(self.mockFlowFactory.mockUniversalLinkFlow?.startCallCount, 1)
+        waitForLoginRoute(of: process)
 
-            XCTAssertEqual(self.mockFlowFactory.mockWebLoginFlow?.startCallCount, 1)
-            XCTAssertEqual(process.loginRoute, .webLogin)
+        // Verify Universal Link flow was started and failed
+        XCTAssertNotNil(mockFlowFactory.mockUniversalLinkFlow)
+        XCTAssertEqual(mockFlowFactory.mockUniversalLinkFlow?.startCallCount, 1)
 
-            let parameters = self.mockFlowFactory.webLoginParameters
-            XCTAssertEqual(parameters?.channelID, process.configuration.channelID)
-            XCTAssertEqual(parameters?.processID, process.processID)
-            XCTAssertEqual(parameters?.pkce.codeVerifier, process.pkce.codeVerifier)
-            XCTAssertNotNil(process.IDTokenNonce)
-            XCTAssertEqual(parameters?.nonce, process.IDTokenNonce)
+        XCTAssertEqual(mockFlowFactory.mockWebLoginFlow?.startCallCount, 1)
+        XCTAssertEqual(process.loginRoute, .webLogin)
 
-            expect.fulfill()
-        }
-
-        waitForExpectations(timeout: 10)
+        let parameters = mockFlowFactory.webLoginParameters
+        XCTAssertEqual(parameters?.channelID, process.configuration.channelID)
+        XCTAssertEqual(parameters?.processID, process.processID)
+        XCTAssertEqual(parameters?.pkce.codeVerifier, process.pkce.codeVerifier)
+        XCTAssertNotNil(process.IDTokenNonce)
+        XCTAssertEqual(parameters?.nonce, process.IDTokenNonce)
     }
 
     // MARK: - Web Login Flow Tests
 
     func testWebLoginFlowSuccess() {
-        let expect = expectation(description: "web login success")
-
         let process = createLoginProcess()
         mockFlowFactory.configureUniversalLinkFailure()
 
         process.start()
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            // Verify Web Login flow was started and succeeded
-            XCTAssertNotNil(self.mockFlowFactory.mockWebLoginFlow)
-            XCTAssertEqual(self.mockFlowFactory.mockWebLoginFlow?.startCallCount, 1)
-            XCTAssertNotNil(process.webLoginFlow)
-            XCTAssertEqual(process.loginRoute, .webLogin)
+        waitForLoginRoute(of: process)
 
-            expect.fulfill()
-        }
-
-        waitForExpectations(timeout: 10)
+        // Verify Web Login flow was started and succeeded
+        XCTAssertNotNil(mockFlowFactory.mockWebLoginFlow)
+        XCTAssertEqual(mockFlowFactory.mockWebLoginFlow?.startCallCount, 1)
+        XCTAssertNotNil(process.webLoginFlow)
+        XCTAssertEqual(process.loginRoute, .webLogin)
     }
 
     func testWebLoginFlowError() {
@@ -152,29 +148,23 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
     // MARK: - Complete Flow Chain Tests
 
     func testCompleteFlowChain() {
-        let expect = expectation(description: "complete flow chain")
-
         // Configure all flows to fail except web login
         let process = createLoginProcess()
         mockFlowFactory.configureUniversalLinkFailure()
 
         process.start()
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            // Verify all flows were attempted in order
-            XCTAssertNotNil(self.mockFlowFactory.mockUniversalLinkFlow)
-            XCTAssertEqual(self.mockFlowFactory.mockUniversalLinkFlow?.startCallCount, 1)
+        waitForLoginRoute(of: process)
 
-            XCTAssertNotNil(self.mockFlowFactory.mockWebLoginFlow)
-            XCTAssertEqual(self.mockFlowFactory.mockWebLoginFlow?.startCallCount, 1)
+        // Verify all flows were attempted in order
+        XCTAssertNotNil(mockFlowFactory.mockUniversalLinkFlow)
+        XCTAssertEqual(mockFlowFactory.mockUniversalLinkFlow?.startCallCount, 1)
 
-            // Final state should be web login
-            XCTAssertEqual(process.loginRoute, .webLogin)
+        XCTAssertNotNil(mockFlowFactory.mockWebLoginFlow)
+        XCTAssertEqual(mockFlowFactory.mockWebLoginFlow?.startCallCount, 1)
 
-            expect.fulfill()
-        }
-
-        waitForExpectations(timeout: 10)
+        // Final state should be web login
+        XCTAssertEqual(process.loginRoute, .webLogin)
     }
 
     func testOnlyWebLoginParameter() {
@@ -221,23 +211,17 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
     }
 
     func testAppSwitchingObserverNotSetupOnWebLogin() {
-        let expect = expectation(description: "app switching observer not setup on web login")
-
         let process = createLoginProcess()
         mockFlowFactory.configureUniversalLinkFailure()
 
         process.start()
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            // When only Web Login is used, no app switching observer should be set up
-            // because we don't leave the app
-            XCTAssertNil(process.appSwitchingObserver)
-            XCTAssertEqual(process.loginRoute, .webLogin)
+        waitForLoginRoute(of: process)
 
-            expect.fulfill()
-        }
-
-        waitForExpectations(timeout: 10)
+        // When only Web Login is used, no app switching observer should be set up
+        // because we don't leave the app
+        XCTAssertNil(process.appSwitchingObserver)
+        XCTAssertEqual(process.loginRoute, .webLogin)
     }
 
     // MARK: - MacCatalyst Behavior Test
