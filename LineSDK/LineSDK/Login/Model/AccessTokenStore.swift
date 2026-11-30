@@ -235,12 +235,56 @@ final public class AccessTokenStore: @unchecked Sendable {
         lock.unlock()
 
         let failure = performPendingKeychainOperation()
+        notifyTokenUpdate(token, old: old, failure: failure)
+    }
 
-        var userInfo = [LineSDKNotificationKey.newAccessToken: token]
-        if let old = old {
-            userInfo[LineSDKNotificationKey.oldAccessToken] = old
+    // Stores a token from a new login. Compared to `setCurrentToken`, this fails when the entitlement error happens.
+    // That error does not recover until the app relaunches, so a retry cannot store the token. A failed login keeps
+    // the previous state. A refreshed token is not rejected, because the previous refresh token can be consumed.
+    func setLoginToken(_ token: AccessToken) throws {
+        keychainLock.lock()
+
+        var failure: KeychainOperationFailure?
+        do {
+            if !invalidated {
+                try keychainStore.set(token, configuration: configuration, version: storeVersion)
+            }
+        } catch {
+            if isMissingEntitlementError(error) {
+                keychainLock.unlock()
+                logKeychainFailure(error)
+                throw error
+            }
+            failure = KeychainOperationFailure(operation: .store(token), error: error)
         }
-        NotificationCenter.default.post(name: .LineSDKAccessTokenDidUpdate, object: token, userInfo: userInfo)
+
+        lock.lock()
+        let old = _current
+        _current = token
+        _pendingOperation = failure?.operation
+        lock.unlock()
+
+        keychainLock.unlock()
+
+        notifyTokenUpdate(token, old: old, failure: failure)
+    }
+
+    private func isMissingEntitlementError(_ error: Error) -> Bool {
+        guard let sdkError = error as? LineSDKError,
+              case .authorizeFailed(reason: .keychainOperation(let status)) = sdkError else {
+            return false
+        }
+        return status == errSecMissingEntitlement
+    }
+
+    private func notifyTokenUpdate(_ token: AccessToken, old: AccessToken?, failure: KeychainOperationFailure?) {
+        if old != token {
+            var userInfo = [LineSDKNotificationKey.newAccessToken: token]
+            if let old = old {
+                userInfo[LineSDKNotificationKey.oldAccessToken] = old
+            }
+            NotificationCenter.default.post(name: .LineSDKAccessTokenDidUpdate, object: token, userInfo: userInfo)
+        }
 
         if let failure = failure {
             logKeychainFailure(failure.error)
@@ -359,8 +403,7 @@ final public class AccessTokenStore: @unchecked Sendable {
             @unknown default: state = "unknown"
             }
             Log.print(
-                "Changing token in keychain failed: \(error). The change is kept in memory and LineSDK will " +
-                "retry it later. " +
+                "Changing token in keychain failed: \(error). " +
                 "(applicationState: \(state), " +
                 "isProtectedDataAvailable: \(application.isProtectedDataAvailable))"
             )

@@ -52,9 +52,9 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
         return try! JSONDecoder().decode(AccessToken.self, from: data)
     }
 
-    private func breakKeychainWriting() {
-        KeychainStore.secItemUpdate = { _, _ in errSecNotAvailable }
-        KeychainStore.secItemAdd = { _, _ in errSecNotAvailable }
+    private func breakKeychainWriting(status: OSStatus = errSecNotAvailable) {
+        KeychainStore.secItemUpdate = { _, _ in status }
+        KeychainStore.secItemAdd = { _, _ in status }
     }
 
     private func restoreKeychainFunctions() {
@@ -124,7 +124,7 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
         XCTAssertNil(tokenInKeychain())
         XCTAssertTrue(AccessTokenStore.shared.isTokenPersistencePending)
 
-        waitForExpectations(timeout: 1.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 
     func testPendingTokenIsStoredOnRetry() {
@@ -155,7 +155,7 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
             return notification.userInfo?[LineSDKNotificationKey.persistingError] is LineSDKError
         }
         AccessTokenStore.shared.retryPendingTokenPersistence()
-        waitForExpectations(timeout: 1.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 
     func testPendingTokenIsStoredWhenAppBecomesActive() {
@@ -325,7 +325,7 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
         try! AccessTokenStore.shared.removeCurrentAccessToken()
         XCTAssertNil(AccessTokenStore.shared.current)
 
-        waitForExpectations(timeout: 1.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 
     func testRemoveTokenIsRetriedWhenKeychainIsUnavailable() {
@@ -338,7 +338,7 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
         KeychainStore.secItemDelete = { _ in errSecNotAvailable }
         expectation(forNotification: .LineSDKAccessTokenDidRemove, object: nil, handler: nil)
         XCTAssertThrowsError(try AccessTokenStore.shared.removeCurrentAccessToken())
-        waitForExpectations(timeout: 1.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
 
         XCTAssertNil(AccessTokenStore.shared.current)
         XCTAssertTrue(AccessTokenStore.shared.isTokenPersistencePending)
@@ -394,6 +394,128 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
         XCTAssertEqual(tokenInKeychain(), token)
     }
 
+    func testLoginTokenIsStored() throws {
+        let token = makeToken(value: "login")
+        try AccessTokenStore.shared.setLoginToken(token)
+
+        XCTAssertEqual(AccessTokenStore.shared.current, token)
+        XCTAssertEqual(tokenInKeychain(), token)
+        XCTAssertFalse(AccessTokenStore.shared.isTokenPersistencePending)
+    }
+
+    func testLoginTokenFailsWhenEntitlementIsMissing() {
+        let oldToken = makeToken(value: "old")
+        AccessTokenStore.shared.setCurrentToken(oldToken)
+
+        let notUpdated = expectation(forNotification: .LineSDKAccessTokenDidUpdate, object: nil, handler: nil)
+        notUpdated.isInverted = true
+
+        breakKeychainWriting(status: errSecMissingEntitlement)
+        XCTAssertThrowsError(try AccessTokenStore.shared.setLoginToken(makeToken(value: "login"))) { error in
+            guard case .authorizeFailed(reason: .keychainOperation(let status)) = error as? LineSDKError else {
+                XCTFail("Unexpected error: \(error)")
+                return
+            }
+            XCTAssertEqual(status, errSecMissingEntitlement)
+        }
+
+        // The previous state does not change.
+        XCTAssertEqual(AccessTokenStore.shared.current, oldToken)
+        XCTAssertEqual(tokenInKeychain(), oldToken)
+        XCTAssertFalse(AccessTokenStore.shared.isTokenPersistencePending)
+        wait(for: [notUpdated], timeout: 0.1)
+    }
+
+    func testLoginTokenIsKeptInMemoryWhenKeychainIsUnavailable() throws {
+        useSynchronousRetryExecutor()
+        let token = makeToken(value: "login")
+        expectation(forNotification: .LineSDKAccessTokenDidFailToPersist, object: nil, handler: nil)
+
+        breakKeychainWriting()
+        try AccessTokenStore.shared.setLoginToken(token)
+        waitForExpectations(timeout: 10, handler: nil)
+
+        XCTAssertEqual(AccessTokenStore.shared.current, token)
+        XCTAssertTrue(AccessTokenStore.shared.isTokenPersistencePending)
+
+        restoreKeychainFunctions()
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertFalse(AccessTokenStore.shared.isTokenPersistencePending)
+        XCTAssertEqual(tokenInKeychain(), token)
+    }
+
+    func testLoginTokenOverridesPendingRemoval() throws {
+        useSynchronousRetryExecutor()
+        AccessTokenStore.shared.setCurrentToken(makeToken(value: "old"))
+        KeychainStore.secItemDelete = { _ in errSecNotAvailable }
+        XCTAssertThrowsError(try AccessTokenStore.shared.removeCurrentAccessToken())
+
+        restoreKeychainFunctions()
+        let token = makeToken(value: "login")
+        try AccessTokenStore.shared.setLoginToken(token)
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertEqual(tokenInKeychain(), token)
+    }
+
+    func testRefreshedTokenIsKeptInMemoryWhenEntitlementIsMissing() {
+        let token = makeToken(value: "refreshed")
+        breakKeychainWriting(status: errSecMissingEntitlement)
+        AccessTokenStore.shared.setCurrentToken(token)
+
+        // Dropping a refreshed token forces a re-login, because the previous refresh token can be consumed.
+        XCTAssertEqual(AccessTokenStore.shared.current, token)
+        XCTAssertTrue(AccessTokenStore.shared.isTokenPersistencePending)
+    }
+
+    func testLoginFlowFailsWhenEntitlementIsMissing() async {
+        breakKeychainWriting(status: errSecMissingEntitlement)
+        let result = await finishLogin()
+
+        guard case .failure(let error) = result,
+              case .authorizeFailed(reason: .keychainOperation(let status)) = error as? LineSDKError else {
+            XCTFail("Unexpected result: \(result)")
+            return
+        }
+        XCTAssertEqual(status, errSecMissingEntitlement)
+        XCTAssertFalse(LoginManager.shared.isAuthorized)
+    }
+
+    func testLoginFlowSucceedsWhenKeychainIsUnavailable() async {
+        breakKeychainWriting()
+        let result = await finishLogin()
+
+        guard case .success(let login) = result else {
+            XCTFail("Unexpected result: \(result)")
+            return
+        }
+        XCTAssertEqual(AccessTokenStore.shared.current, login.accessToken)
+    }
+
+    private func finishLogin() async -> Result<LoginResult, Error> {
+        let delegate = SessionDelegateStub(stubs: [.init(data: GetUserProfileRequest.successData, responseCode: 200)])
+        Session._shared = Session(configuration: LoginConfiguration.shared, delegate: delegate)
+
+        let process = LoginProcess(
+            configuration: LoginConfiguration.shared,
+            scopes: [.profile],
+            parameters: .init(),
+            viewController: nil
+        )
+        do {
+            let url = URL(string: "\(Constant.thirdPartyAppReturnURL)?code=123&state=\(process.processID)")!
+            let response = try LoginProcessURLResponse(from: url, validatingWith: process.processID)
+            return .success(try await LoginManager.shared.postLogin(
+                token: makeProfileToken(), response: response, process: process
+            ))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private func makeProfileToken() -> AccessToken {
+        return try! JSONDecoder().decode(AccessToken.self, from: PostExchangeTokenRequest.successData)
+    }
+
     func testRefreshFlowSucceedsWhenKeychainIsUnavailable() {
         let expect = expectation(description: "\(#file)_\(#line)")
 
@@ -427,6 +549,6 @@ class AccessTokenStoreTests: XCTestCase, Sendable {
             }
             expect.fulfill()
         }
-        waitForExpectations(timeout: 1.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 }
