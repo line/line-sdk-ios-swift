@@ -136,7 +136,7 @@ class OpenChatCreatingControllerTests: XCTestCase, ViewControllerCompatibleTest 
             }
         }
         
-        waitForExpectations(timeout: 3, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testCanPresentCreatingViewControllerWhenAgreed() {
@@ -173,7 +173,7 @@ class OpenChatCreatingControllerTests: XCTestCase, ViewControllerCompatibleTest 
             }
         }
         
-        waitForExpectations(timeout: 3, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     
@@ -226,7 +226,7 @@ class OpenChatCreatingControllerTests: XCTestCase, ViewControllerCompatibleTest 
             }
         }
         
-        waitForExpectations(timeout: 3, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 
     func testOnProfileDoneSuccess() {
@@ -282,7 +282,7 @@ class OpenChatCreatingControllerTests: XCTestCase, ViewControllerCompatibleTest 
             }
         }
         
-        waitForExpectations(timeout: 3, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testOnProfileDoneFailure() {
@@ -338,7 +338,7 @@ class OpenChatCreatingControllerTests: XCTestCase, ViewControllerCompatibleTest 
             }
         }
         
-        waitForExpectations(timeout: 3, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testOnProfileDoneCaching() {
@@ -395,7 +395,7 @@ class OpenChatCreatingControllerTests: XCTestCase, ViewControllerCompatibleTest 
             }
         }
         
-        waitForExpectations(timeout: 3, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testDelegatePreventUserTermAlert() {
@@ -435,7 +435,7 @@ class OpenChatCreatingControllerTests: XCTestCase, ViewControllerCompatibleTest 
             expect.fulfill()
         }
         
-        waitForExpectations(timeout: 2, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testLoadAndPresentWithNetworkError() {
@@ -467,7 +467,7 @@ class OpenChatCreatingControllerTests: XCTestCase, ViewControllerCompatibleTest 
             }
         }
         
-        waitForExpectations(timeout: 3, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testWillPresentCreatingNavigationControllerDelegate() {
@@ -493,7 +493,7 @@ class OpenChatCreatingControllerTests: XCTestCase, ViewControllerCompatibleTest 
             }
         }
         
-        waitForExpectations(timeout: 3, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testOptionSelectingCanSelectOption() {

@@ -64,7 +64,7 @@ class RefreshTokenPipelineTests: XCTestCase, Sendable {
             try! AccessTokenStore.shared.removeCurrentAccessToken()
             expect.fulfill()
         }
-        waitForExpectations(timeout: 1.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testRefreshTokenPipelineFailed() {
@@ -104,7 +104,7 @@ class RefreshTokenPipelineTests: XCTestCase, Sendable {
             }
             expect.fulfill()
         }
-        waitForExpectations(timeout: 1.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testRefreshTokenPipelineFailedForLackOfToken() {
@@ -131,7 +131,7 @@ class RefreshTokenPipelineTests: XCTestCase, Sendable {
             }
             expect.fulfill()
         }
-        waitForExpectations(timeout: 1.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     

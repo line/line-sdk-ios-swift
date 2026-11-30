@@ -34,6 +34,7 @@ platform :ios do
     run_tests(
         workspace: "LineSDK.xcworkspace",
         devices: ["iPhone 17"],
+        prelaunch_simulator: true,
         scheme: "LineSDK",
         xcargs: "SWIFT_VERSION=#{swift_version}"
     )
@@ -41,6 +42,7 @@ platform :ios do
     run_tests(
         workspace: "LineSDK.xcworkspace",
         devices: ["iPhone 17"],
+        prelaunch_simulator: true,
         scheme: "LineSDKObjC",
         xcargs: "SWIFT_VERSION=#{swift_version}"
     )
@@ -54,6 +56,7 @@ platform :ios do
     run_tests(
         workspace: "LineSDK.xcworkspace",
         devices: ["iPhone 17"],
+        prelaunch_simulator: true,
         scheme: "LineSDK",
         xcargs: "SWIFT_VERSION=#{swift_version}",
         code_coverage: true,
@@ -103,6 +106,7 @@ platform :ios do
     run_tests(
         workspace: "LineSDK.xcworkspace",
         devices: ["iPhone 17"],
+        prelaunch_simulator: true,
         scheme: "LineSDKSample",
         result_bundle: true,
         output_directory: "./test_output",

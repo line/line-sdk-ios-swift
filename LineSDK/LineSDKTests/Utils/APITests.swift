@@ -58,6 +58,6 @@ class APITests: XCTestCase {
             verifier(result.value!)
             expect.fulfill()
         }
-        waitForExpectations(timeout: 1.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 }

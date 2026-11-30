@@ -74,7 +74,7 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
             expect.fulfill()
         }
 
-        waitForExpectations(timeout: 1.0)
+        waitForExpectations(timeout: 10)
     }
 
     func testUniversalLinkFailureFallsBackToWeb() {
@@ -103,7 +103,7 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
             expect.fulfill()
         }
 
-        waitForExpectations(timeout: 1.0)
+        waitForExpectations(timeout: 10)
     }
 
     // MARK: - Web Login Flow Tests
@@ -126,7 +126,7 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
             expect.fulfill()
         }
 
-        waitForExpectations(timeout: 1.0)
+        waitForExpectations(timeout: 10)
     }
 
     func testWebLoginFlowError() {
@@ -143,7 +143,7 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
 
         process.start()
 
-        waitForExpectations(timeout: 1.0)
+        waitForExpectations(timeout: 10)
 
         XCTAssertNotNil(receivedError)
         XCTAssertTrue(receivedError is LineSDKError)
@@ -174,7 +174,7 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
             expect.fulfill()
         }
 
-        waitForExpectations(timeout: 1.0)
+        waitForExpectations(timeout: 10)
     }
 
     func testOnlyWebLoginParameter() {
@@ -196,7 +196,7 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
             expect.fulfill()
         }
 
-        waitForExpectations(timeout: 1.0)
+        waitForExpectations(timeout: 10)
     }
 
     // MARK: - App Switching Observer Tests
@@ -217,7 +217,7 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
             expect.fulfill()
         }
 
-        waitForExpectations(timeout: 1.0)
+        waitForExpectations(timeout: 10)
     }
 
     func testAppSwitchingObserverNotSetupOnWebLogin() {
@@ -237,7 +237,7 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
             expect.fulfill()
         }
 
-        waitForExpectations(timeout: 1.0)
+        waitForExpectations(timeout: 10)
     }
 
     // MARK: - MacCatalyst Behavior Test
@@ -261,7 +261,7 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
             expect.fulfill()
         }
 
-        waitForExpectations(timeout: 1.0)
+        waitForExpectations(timeout: 10)
     }
     #endif
 
@@ -280,7 +280,7 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
 
         process.stop()
 
-        waitForExpectations(timeout: 1.0)
+        waitForExpectations(timeout: 10)
 
         XCTAssertNotNil(receivedError)
         if let lineError = receivedError as? LineSDKError,
@@ -315,6 +315,6 @@ class LoginProcessFlowTests: XCTestCase, ViewControllerCompatibleTest {
             expect.fulfill()
         }
 
-        waitForExpectations(timeout: 1.0)
+        waitForExpectations(timeout: 10)
     }
 }
