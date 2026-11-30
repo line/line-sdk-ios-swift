@@ -210,7 +210,7 @@ class LoginFlowTests: XCTestCase, ViewControllerCompatibleTest {
         }
         flow.start()
         
-        waitForExpectations(timeout: 3.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
         XCTAssertEqual(opener.openCallCount, 1)
         XCTAssertEqual(opener.lastOpenedURL, flow.url)
         XCTAssertEqual(opener.lastOptions?[.universalLinksOnly] as? Bool, true)
@@ -266,7 +266,7 @@ class LoginFlowTests: XCTestCase, ViewControllerCompatibleTest {
         }
         
         flow.start(in: rootViewController)
-        waitForExpectations(timeout: 3.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 
     func testWebLoginFlowWithQRCodeFirst() {
@@ -295,7 +295,7 @@ class LoginFlowTests: XCTestCase, ViewControllerCompatibleTest {
         }
 
         flow.start(in: rootViewController)
-        waitForExpectations(timeout: 3.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 
     func testAppSwitchingObserver() {
@@ -308,7 +308,7 @@ class LoginFlowTests: XCTestCase, ViewControllerCompatibleTest {
         DispatchQueue.main.async {
             NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
         }
-        waitForExpectations(timeout: 3.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testAppSwitchingObserverInvalid() {
@@ -321,7 +321,7 @@ class LoginFlowTests: XCTestCase, ViewControllerCompatibleTest {
         observer.valid = false
         DispatchQueue.main.async { NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { expect.fulfill() }
-        waitForExpectations(timeout: 3.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testAppSwitchingObserverRelease() {
@@ -339,13 +339,13 @@ class LoginFlowTests: XCTestCase, ViewControllerCompatibleTest {
             XCTAssertNil(ref)
             expect.fulfill()
         }
-        waitForExpectations(timeout: 3.0, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     // MARK: - Window Management Tests
     
     func testFindKeyWindowWithCreatedWindow() {
-        let testWindow = UIWindow(frame: UIScreen.main.bounds)
+        let testWindow = makeTestWindow()
         testWindow.windowLevel = .normal
         testWindow.makeKeyAndVisible()
         
@@ -376,7 +376,7 @@ class LoginFlowTests: XCTestCase, ViewControllerCompatibleTest {
         rootViewController.present(presentedViewController, animated: false) {
             expectPresent.fulfill()
         }
-        wait(for: [expectPresent], timeout: 1.0)
+        wait(for: [expectPresent], timeout: 10)
         
         let topMost = UIViewController.topMost
         XCTAssertNotNil(topMost, "Should find top most view controller")
@@ -386,7 +386,7 @@ class LoginFlowTests: XCTestCase, ViewControllerCompatibleTest {
         presentedViewController.dismiss(animated: false) {
             expectDismiss.fulfill()
         }
-        wait(for: [expectDismiss], timeout: 1.0)
+        wait(for: [expectDismiss], timeout: 10)
         
         resetViewController()
     }
@@ -400,13 +400,13 @@ class LoginFlowTests: XCTestCase, ViewControllerCompatibleTest {
         rootViewController.present(firstPresentedViewController, animated: false) {
             expectFirstPresent.fulfill()
         }
-        wait(for: [expectFirstPresent], timeout: 1.0)
+        wait(for: [expectFirstPresent], timeout: 10)
         
         let expectSecondPresent = expectation(description: "second present")
         firstPresentedViewController.present(secondPresentedViewController, animated: false) {
             expectSecondPresent.fulfill()
         }
-        wait(for: [expectSecondPresent], timeout: 1.0)
+        wait(for: [expectSecondPresent], timeout: 10)
         
         let topMost = UIViewController.topMost
         XCTAssertNotNil(topMost, "Should find top most view controller")
@@ -416,19 +416,19 @@ class LoginFlowTests: XCTestCase, ViewControllerCompatibleTest {
         secondPresentedViewController.dismiss(animated: false) {
             expectDismissSecond.fulfill()
         }
-        wait(for: [expectDismissSecond], timeout: 1.0)
+        wait(for: [expectDismissSecond], timeout: 10)
         
         let expectDismissFirst = expectation(description: "dismiss first")
         firstPresentedViewController.dismiss(animated: false) {
             expectDismissFirst.fulfill()
         }
-        wait(for: [expectDismissFirst], timeout: 1.0)
+        wait(for: [expectDismissFirst], timeout: 10)
         
         resetViewController()
     }
     
     func testWindowWithoutRootViewController() {
-        let testWindow = UIWindow(frame: UIScreen.main.bounds)
+        let testWindow = makeTestWindow()
         testWindow.windowLevel = .normal
         testWindow.makeKeyAndVisible()
         

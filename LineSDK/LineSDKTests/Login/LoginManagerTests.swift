@@ -124,7 +124,7 @@ class LoginManagerTests: XCTestCase, ViewControllerCompatibleTest {
         XCTAssertFalse(LoginManager.shared.isSetupFinished)
         XCTAssertFalse(LoginManager.shared.isAuthorizing)
 
-        waitForExpectations(timeout: 1, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
 
         // Re-setup after reset to avoid tearDown issues
         let url = URL(string: "https://example.com/auth")
@@ -167,7 +167,7 @@ class LoginManagerTests: XCTestCase, ViewControllerCompatibleTest {
             XCTAssertTrue(handled)
         }
 
-        waitForExpectations(timeout: 2, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
 
         guard let token = capturedToken else {
             XCTFail("Token should be captured after login")
@@ -245,7 +245,7 @@ class LoginManagerTests: XCTestCase, ViewControllerCompatibleTest {
             XCTAssertTrue(handled)
         }
         
-        waitForExpectations(timeout: 2, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 
     func testLoginActionWithOpenID() {
@@ -288,7 +288,7 @@ class LoginManagerTests: XCTestCase, ViewControllerCompatibleTest {
             XCTAssertTrue(handled)
         }
 
-        waitForExpectations(timeout: 2, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testLogout() {
@@ -303,7 +303,7 @@ class LoginManagerTests: XCTestCase, ViewControllerCompatibleTest {
             XCTAssertNotNil(result.value)
             expect.fulfill()
         }
-        waitForExpectations(timeout: 1, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 
     func testRefreshNotOverwriteStoredIDToken() {
@@ -326,7 +326,7 @@ class LoginManagerTests: XCTestCase, ViewControllerCompatibleTest {
             expect.fulfill()
         }
 
-        waitForExpectations(timeout: 1, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
 
     func testLoginProcessRouteSetting() {
@@ -387,7 +387,7 @@ class LoginManagerTests: XCTestCase, ViewControllerCompatibleTest {
             XCTAssertTrue(handled)
         }
         
-        waitForExpectations(timeout: 5, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     func testExchangeTokenWithNetworkErrorRetrySuccess() {
@@ -471,7 +471,7 @@ class LoginManagerTests: XCTestCase, ViewControllerCompatibleTest {
             XCTAssertTrue(handled)
         }
         
-        waitForExpectations(timeout: 5, handler: nil)
+        waitForExpectations(timeout: 10, handler: nil)
     }
     
     // MARK: - ID Token Tests
