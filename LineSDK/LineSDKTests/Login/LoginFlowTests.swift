@@ -345,7 +345,7 @@ class LoginFlowTests: XCTestCase, ViewControllerCompatibleTest {
     // MARK: - Window Management Tests
     
     func testFindKeyWindowWithCreatedWindow() {
-        let testWindow = UIWindow(frame: UIScreen.main.bounds)
+        let testWindow = makeTestWindow()
         testWindow.windowLevel = .normal
         testWindow.makeKeyAndVisible()
         
@@ -428,7 +428,7 @@ class LoginFlowTests: XCTestCase, ViewControllerCompatibleTest {
     }
     
     func testWindowWithoutRootViewController() {
-        let testWindow = UIWindow(frame: UIScreen.main.bounds)
+        let testWindow = makeTestWindow()
         testWindow.windowLevel = .normal
         testWindow.makeKeyAndVisible()
         

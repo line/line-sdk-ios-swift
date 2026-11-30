@@ -39,10 +39,20 @@ extension ViewControllerCompatibleTest {
 
         input.loadViewIfNeeded()
         
-        window = UIWindow(frame: UIScreen.main.bounds)
+        window = makeTestWindow()
         window.rootViewController = input
         window.makeKeyAndVisible()
         return input
+    }
+
+    // A window must belong to a scene. Otherwise, the SDK cannot find it from the connected scenes.
+    @MainActor
+    func makeTestWindow() -> UIWindow {
+        let scenes = UIApplication.shared.connectedScenes
+        guard let scene = scenes.compactMap({ $0 as? UIWindowScene }).first else {
+            fatalError("The test host does not have a connected window scene.")
+        }
+        return UIWindow(windowScene: scene)
     }
 
     @MainActor
