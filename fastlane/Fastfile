@@ -33,7 +33,7 @@ platform :ios do
     swift_version = ENV["SWIFT_VERSION"] || "6.0"
     run_tests(
         workspace: "LineSDK.xcworkspace",
-        devices: ["iPhone 17"],
+        devices: ["iPhone 18 Pro"],
         prelaunch_simulator: true,
         scheme: "LineSDK",
         xcargs: "SWIFT_VERSION=#{swift_version}"
@@ -41,7 +41,7 @@ platform :ios do
 
     run_tests(
         workspace: "LineSDK.xcworkspace",
-        devices: ["iPhone 17"],
+        devices: ["iPhone 18 Pro"],
         prelaunch_simulator: true,
         scheme: "LineSDKObjC",
         xcargs: "SWIFT_VERSION=#{swift_version}"
@@ -55,7 +55,7 @@ platform :ios do
     # Run tests with code coverage enabled
     run_tests(
         workspace: "LineSDK.xcworkspace",
-        devices: ["iPhone 17"],
+        devices: ["iPhone 18 Pro"],
         prelaunch_simulator: true,
         scheme: "LineSDK",
         xcargs: "SWIFT_VERSION=#{swift_version}",
@@ -105,7 +105,7 @@ platform :ios do
 
     run_tests(
         workspace: "LineSDK.xcworkspace",
-        devices: ["iPhone 17"],
+        devices: ["iPhone 18 Pro"],
         prelaunch_simulator: true,
         scheme: "LineSDKSample",
         result_bundle: true,
