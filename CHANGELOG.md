@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.18.0] - 2026-12-01
+
 ### Added
 
 - The `.LineSDKAccessTokenDidFailToPersist` notification, posted when the SDK cannot store the current access token to the keychain. The underlying error is in the `userInfo` dictionary under the `LineSDKNotificationKey.persistingError` key. Both are also available in Objective-C. [#259](https://github.com/line/line-sdk-ios-swift/pull/259)
@@ -392,3 +394,4 @@ LINE SDK version 5 is not compatible with version 4.x. To upgrade to version 5, 
 [5.16.0]: https://github.com/line/line-sdk-ios-swift/compare/5.15.0...5.16.0
 [5.16.1]: https://github.com/line/line-sdk-ios-swift/compare/5.16.0...5.16.1
 [5.17.0]: https://github.com/line/line-sdk-ios-swift/compare/5.16.1...5.17.0
+[5.18.0]: https://github.com/line/line-sdk-ios-swift/compare/5.17.0...5.18.0
