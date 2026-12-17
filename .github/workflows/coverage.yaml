@@ -4,6 +4,9 @@ on:
   push:
     branches: [ master ]
 
+permissions:
+  contents: read
+
 env:
   # Keep this the same as XCODE_VERSION in fastlane/Fastfile.
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -53,20 +56,6 @@ jobs:
           label: Coverage
           message: ${{ steps.coverage.outputs.coverage }}
           color: ${{ steps.coverage.outputs.color }}
-          
-      - name: Deploy Coverage Report to GitHub Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        uses: peaceiris/actions-gh-pages@v3
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./coverage_output
-          publish_branch: gh-pages
-          enable_jekyll: false
-          allow_empty_commit: false
-          force_orphan: true
-          user_name: 'github-actions[bot]'
-          user_email: 'github-actions[bot]@users.noreply.github.com'
-          commit_message: 'Deploy coverage report for ${{ github.sha }}'
           
       - name: Upload Coverage Artifacts
         uses: actions/upload-artifact@v4
