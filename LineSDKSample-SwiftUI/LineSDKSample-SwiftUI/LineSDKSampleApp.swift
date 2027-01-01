@@ -28,7 +28,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool
     {
-        // Modify Config.xcconfig to setup your LINE channel ID.
+        // Modify Config.xcconfig to set up your LINE channel ID.
         if let channelID = Bundle.main.infoDictionary?["LINE Channel ID"] as? String,
            let _ = Int(channelID)
         {

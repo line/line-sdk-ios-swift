@@ -69,7 +69,7 @@ class ShareRootViewController: UIViewController {
         let controllers = MessageShareTargetType.allCases
             .map { index -> ShareTargetSelectingViewController in
                 let controller = ShareTargetSelectingViewController(store: store, columnIndex: index.rawValue)
-                // Force load view for pages to setup table view initial state.
+                // Force load view for pages to set up table view initial state.
                 _ = controller.view
                 return controller
             }

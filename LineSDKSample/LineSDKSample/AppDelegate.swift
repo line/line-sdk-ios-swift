@@ -33,7 +33,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         Constant.toBeta()
         #endif
         
-        // Modify Config.xcconfig to setup your LINE channel ID.
+        // Modify Config.xcconfig to set up your LINE channel ID.
         if let channelID = SampleChannelSettings.resolveInitialChannelID() {
             LoginManager.shared.setup(channelID: channelID, universalLinkURL: nil)
         } else {
