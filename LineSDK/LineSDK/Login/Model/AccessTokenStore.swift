@@ -68,7 +68,7 @@ extension LineSDKNotificationKey {
 final public class AccessTokenStore: @unchecked Sendable {
 
     // In case we might do migration later on the token,
-    // we need a way to identifier the token store version.
+    // we need a way to identify the token store version.
     
     /// All possible versions of current store. This could be used to make old token migration process smoother
     /// when major breaking release happens.
@@ -82,7 +82,7 @@ final public class AccessTokenStore: @unchecked Sendable {
             }
         }
         
-        /// Encoder used to encode token to data, which will be store in keychain.
+        /// Encoder used to encode token to data, which will be stored in keychain.
         var encoder: JSONEncoder {
             switch self {
             case .auth2_1(let encoder, _): return encoder
@@ -129,7 +129,7 @@ final public class AccessTokenStore: @unchecked Sendable {
     nonisolated(unsafe) static var _shared: AccessTokenStore?
     
     /// The shared instance of `AccessTokenStore`. Use this instance to access values in the token store of LINE SDK.
-    /// Access this value after you setup the LINE SDK. Otherwise, your app will be trapped.
+    /// Access this value after you set up the LINE SDK. Otherwise, your app will be trapped.
     public static var shared: AccessTokenStore {
         return guardSharedProperty(_shared)
     }
